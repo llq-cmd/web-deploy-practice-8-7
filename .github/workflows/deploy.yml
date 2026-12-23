@@ -1,0 +1,111 @@
+name: Practice 8.7 Deploy and SSH
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  remote-server-practice:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Flask, rsync and sshd
+        run: |
+          python -m pip install --upgrade pip
+          pip install flask
+          sudo apt-get update
+          sudo apt-get install -y openssh-server rsync
+
+      - name: Start SSH server
+        run: |
+          sudo mkdir -p /run/sshd
+          sudo ssh-keygen -A
+          sudo /usr/sbin/sshd -p 2222
+          ss -tlnp | grep 2222 || true
+
+      - name: Generate RSA key
+        run: |
+          mkdir -p ~/.ssh logs
+          chmod 700 ~/.ssh
+          ssh-keygen -t rsa -b 4096 -f ~/.ssh/timeweb -N "" -C "practice-8-7"
+          chmod 600 ~/.ssh/timeweb ~/.ssh/timeweb.pub
+
+      - name: Create testuser and authorized_keys
+        run: |
+          sudo adduser --disabled-password --gecos "" testuser
+          sudo mkdir -p /home/testuser/.ssh
+          sudo cp ~/.ssh/timeweb.pub /home/testuser/.ssh/authorized_keys
+          sudo chown -R testuser:testuser /home/testuser/.ssh
+          sudo chmod 700 /home/testuser/.ssh
+          sudo chmod 600 /home/testuser/.ssh/authorized_keys
+
+      - name: Task 1 - SSH login by key with ssh -v
+        run: |
+          ssh -v -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i ~/.ssh/timeweb testuser@127.0.0.1 "whoami && echo TASK1_OK" 2>&1 | tee logs/task1_ssh.log
+          grep -q "TASK1_OK" logs/task1_ssh.log
+
+      - name: Task 2 - SSH config login without key path
+        run: |
+          cat > ~/.ssh/config <<'EOF'
+Host 127.0.0.1
+    HostName 127.0.0.1
+    Port 2222
+    User testuser
+    IdentityFile ~/.ssh/timeweb
+EOF
+          chmod 600 ~/.ssh/config
+          ssh -v 127.0.0.1 "echo TASK2_OK" 2>&1 | tee logs/task2_ssh_config.log
+          grep -q "TASK2_OK" logs/task2_ssh_config.log
+
+      - name: Task 1 cleanup - deluser testuser
+        run: |
+          sudo deluser --remove-home testuser 2>&1 | tee logs/task1_deluser.log || true
+
+      - name: Task 3 - create deployuser and rsync site
+        run: |
+          sudo adduser --disabled-password --gecos "" deployuser
+          sudo mkdir -p /home/deployuser/.ssh
+          sudo cp ~/.ssh/timeweb.pub /home/deployuser/.ssh/authorized_keys
+          sudo chown -R deployuser:deployuser /home/deployuser/.ssh
+          sudo chmod 700 /home/deployuser/.ssh
+          sudo chmod 600 /home/deployuser/.ssh/authorized_keys
+          ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i ~/.ssh/timeweb deployuser@127.0.0.1 "mkdir -p ~/new_year_application"
+          rsync -avz -e "ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -i ~/.ssh/timeweb" ./new_year_application/ deployuser@127.0.0.1:~/new_year_application/ | tee logs/task3_rsync.log
+
+      - name: Task 3-5 - run Flask and verify /static endpoints
+        run: |
+          cd new_year_application
+          nohup python app.py > ../logs/flask_server.log 2>&1 &
+          sleep 2
+          echo "=== GET / ===" | tee ../logs/task5_static_requests.log
+          curl -sS -D - http://127.0.0.1:5000/ -o ../logs/index_response.html | tee -a ../logs/task5_static_requests.log
+          grep -q "snowstorm.js" ../logs/index_response.html
+          for path in /static/css/styles.css /static/js/snowstorm.js /static/js/jquery-1.9.1.min.js /static/images/snowflake.svg; do
+            curl -sS -o /dev/null -w "GET ${path} -> %{http_code}\n" "http://127.0.0.1:5000${path}" | tee -a ../logs/task5_static_requests.log
+          done
+          sleep 1
+          cat ../logs/flask_server.log | tee -a ../logs/task5_static_requests.log
+
+      - name: Upload logs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: practice-8-7-logs
+          path: logs/
+
+      - name: Write summary
+        run: |
+          echo "## Практика 8.7 выполнена" >> $GITHUB_STEP_SUMMARY
+          echo "### Задача 1 — SSH по ключу" >> $GITHUB_STEP_SUMMARY
+          grep -E "Authenticated to|TASK1_OK|testuser" logs/task1_ssh.log >> $GITHUB_STEP_SUMMARY || true
+          echo "### Задача 2 — SSH config" >> $GITHUB_STEP_SUMMARY
+          grep -E "TASK2_OK|Reading configuration data|IdentityFile" logs/task2_ssh_config.log >> $GITHUB_STEP_SUMMARY || true
+          echo "### Задачи 3–5 — rsync и /static" >> $GITHUB_STEP_SUMMARY
+          cat logs/task3_rsync.log logs/task5_static_requests.log >> $GITHUB_STEP_SUMMARY || true

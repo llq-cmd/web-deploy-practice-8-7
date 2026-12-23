@@ -26,13 +26,7 @@ jobs:
           sudo mkdir -p /run/sshd
           sudo chmod 0755 /run/sshd
           sudo ssh-keygen -A
-          sudo /usr/sbin/sshd -p 2222 \
-            -o UsePAM=no \
-            -o PasswordAuthentication=no \
-            -o PubkeyAuthentication=yes \
-            -o PermitRootLogin=no \
-            -o StrictModes=no \
-            -o PidFile=/tmp/sshd.pid
+          sudo /usr/sbin/sshd -p 2222 -o UsePAM=no -o PasswordAuthentication=no -o PubkeyAuthentication=yes -o PermitRootLogin=no -o StrictModes=no -o PidFile=/tmp/sshd.pid
           sleep 1
           ss -tlnp | grep 2222
 
@@ -51,26 +45,20 @@ jobs:
           sudo chown -R testuser:testuser /home/testuser/.ssh
           sudo chmod 700 /home/testuser/.ssh
           sudo chmod 600 /home/testuser/.ssh/authorized_keys
-          ssh -v -p 2222 \
-            -o StrictHostKeyChecking=no \
-            -o UserKnownHostsFile=/dev/null \
-            -o IdentitiesOnly=yes \
-            -i ~/.ssh/timeweb \
-            testuser@127.0.0.1 "whoami && echo TASK1_OK" 2>&1 | tee logs/task1_ssh.log
+          ssh -v -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o IdentitiesOnly=yes -i ~/.ssh/timeweb testuser@127.0.0.1 "whoami && echo TASK1_OK" 2>&1 | tee logs/task1_ssh.log
           grep -q "TASK1_OK" logs/task1_ssh.log
 
       - name: Task 2 - configure ~/.ssh/config and login without key path
         run: |
-          cat > ~/.ssh/config <<'EOF'
-Host 127.0.0.1
-    HostName 127.0.0.1
-    Port 2222
-    User testuser
-    IdentityFile ~/.ssh/timeweb
-    IdentitiesOnly yes
-    StrictHostKeyChecking no
-    UserKnownHostsFile /dev/null
-EOF
+          printf '%s\n' \
+            "Host 127.0.0.1" \
+            "    HostName 127.0.0.1" \
+            "    Port 2222" \
+            "    User testuser" \
+            "    IdentityFile ~/.ssh/timeweb" \
+            "    IdentitiesOnly yes" \
+            "    StrictHostKeyChecking no" \
+            "    UserKnownHostsFile /dev/null" > ~/.ssh/config
           chmod 600 ~/.ssh/config
           ssh -v 127.0.0.1 "echo TASK2_OK" 2>&1 | tee logs/task2_ssh_config.log
           grep -q "TASK2_OK" logs/task2_ssh_config.log

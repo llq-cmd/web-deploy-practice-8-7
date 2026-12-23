@@ -1,0 +1,43 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: radial-gradient(circle at top, #1e3a8a 0%, #0b1220 70%);
+  color: #fff;
+  overflow: hidden;
+}
+
+.card {
+  text-align: center;
+  padding: 40px 56px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(10px);
+}
+
+h1 {
+  font-size: 1.6rem;
+  font-weight: 500;
+  margin-bottom: 18px;
+}
+
+.days {
+  font-size: 5rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #fef08a;
+}
+
+.hint {
+  margin-top: 18px;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.7);
+}

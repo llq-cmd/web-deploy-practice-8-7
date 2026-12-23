@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Сколько дней до Нового года?</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+  <main class="card">
+    <h1>До Нового года осталось</h1>
+    <div id="days" class="days">...</div>
+    <p class="hint">Снежинки подключены через /static/js/snowstorm.js</p>
+  </main>
+  <!--Scripts-->
+  <script src="/static/js/jquery-1.9.1.min.js"></script>
+  <script src="/static/js/snowstorm.js"></script>
+  <script>
+    function updateDays() {
+      const now = new Date();
+      const nextYear = now.getFullYear() + 1;
+      const next = new Date(nextYear, 0, 1);
+      if (now.getMonth() === 0 && now.getDate() === 1) {
+        document.getElementById("days").textContent = "0";
+        return;
+      }
+      const diff = Math.ceil((next - now) / (1000 * 60 * 60 * 24));
+      document.getElementById("days").textContent = diff;
+    }
+    updateDays();
+  </script>
+</body>
+</html>

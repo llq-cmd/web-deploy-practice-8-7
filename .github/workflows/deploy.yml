@@ -26,6 +26,7 @@ jobs:
           sudo mkdir -p /run/sshd
           sudo chmod 0755 /run/sshd
           sudo ssh-keygen -A
+          sudo /usr/sbin/sshd -t
           sudo /usr/sbin/sshd -p 2222 -o UsePAM=no -o PasswordAuthentication=no -o PubkeyAuthentication=yes -o PermitRootLogin=no -o StrictModes=no -o PidFile=/tmp/sshd.pid
           sleep 1
           ss -tlnp | grep 2222
@@ -40,6 +41,7 @@ jobs:
       - name: Task 1 - create testuser and login by key
         run: |
           sudo adduser --disabled-password --gecos "" testuser
+          sudo usermod -p '*' testuser
           sudo mkdir -p /home/testuser/.ssh
           sudo cp ~/.ssh/timeweb.pub /home/testuser/.ssh/authorized_keys
           sudo chown -R testuser:testuser /home/testuser/.ssh
@@ -70,6 +72,7 @@ jobs:
       - name: Task 3 - create deployuser and rsync site
         run: |
           sudo adduser --disabled-password --gecos "" deployuser
+          sudo usermod -p '*' deployuser
           sudo mkdir -p /home/deployuser/.ssh
           sudo cp ~/.ssh/timeweb.pub /home/deployuser/.ssh/authorized_keys
           sudo chown -R deployuser:deployuser /home/deployuser/.ssh
